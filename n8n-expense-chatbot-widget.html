@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>n8n Expense Chatbot - Zoho Creator Widget</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+
+    /* ===== CHATBOT CONTAINER ===== */
+    #n8n-chatbot-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 99999;
+    }
+
+    /* ===== TOGGLE BUTTON ===== */
+    #n8n-chat-toggle {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 20px -4px rgba(16, 185, 129, 0.5);
+      transition: transform 0.2s, box-shadow 0.2s;
+      background: #10b981;
+      color: white;
+      font-size: 24px;
+      position: relative;
+    }
+    #n8n-chat-toggle:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 24px -4px rgba(16, 185, 129, 0.7);
+    }
+    #n8n-chat-toggle svg { width: 26px; height: 26px; }
+
+    /* Notification dot */
+    #n8n-chat-toggle .notify-dot {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ef4444;
+      border: 2px solid white;
+    }
+    #n8n-chat-toggle .notify-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: #ef4444;
+      animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    @keyframes ping {
+      75%, 100% { transform: scale(2); opacity: 0; }
+    }
+
+    /* ===== CHAT WINDOW ===== */
+    #n8n-chat-window {
+      display: none;
+      position: absolute;
+      bottom: 72px;
+      right: 0;
+      width: 380px;
+      max-width: calc(100vw - 48px);
+      height: 520px;
+      max-height: calc(100vh - 120px);
+      border-radius: 16px;
+      box-shadow: 0 8px 40px -8px rgba(16, 185, 129, 0.2);
+      overflow: hidden;
+      background: white;
+      border: 1px solid #e5e7eb;
+      flex-direction: column;
+      animation: slideUp 0.3s ease-out;
+    }
+    #n8n-chat-window.open { display: flex; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ===== HEADER ===== */
+    #n8n-chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #10b981;
+      color: white;
+      flex-shrink: 0;
+    }
+    #n8n-chat-header .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #n8n-chat-header .bot-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #n8n-chat-header .bot-icon svg { width: 20px; height: 20px; }
+    #n8n-chat-header h3 { font-size: 14px; font-weight: 600; margin: 0; }
+    #n8n-chat-header p { font-size: 11px; opacity: 0.8; margin: 2px 0 0; }
+    #n8n-chat-header .header-actions { display: flex; gap: 4px; }
+    #n8n-chat-header button {
+      background: none;
+      border: none;
+      color: white;
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px;
+      line-height: 1;
+      border-radius: 4px;
+      transition: background 0.2s;
+    }
+    #n8n-chat-header button:hover { background: rgba(255,255,255,0.2); }
+
+    /* ===== MESSAGES ===== */
+    #n8n-chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #fafafa;
+    }
+    #n8n-chat-messages::-webkit-scrollbar { width: 4px; }
+    #n8n-chat-messages::-webkit-scrollbar-track { background: transparent; }
+    #n8n-chat-messages::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
+
+    /* Welcome State */
+    .welcome-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 16px;
+      text-align: center;
+    }
+    .welcome-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(16, 185, 129, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+    .welcome-icon svg { width: 28px; height: 28px; color: #10b981; }
+    .welcome-state h4 { font-size: 14px; font-weight: 600; color: #1f2937; margin-bottom: 4px; }
+    .welcome-state p { font-size: 12px; color: #6b7280; max-width: 240px; }
+    .suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; justify-content: center; }
+    .suggestions button {
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #e5e7eb;
+      background: white;
+      color: #374151;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .suggestions button:hover { background: #f3f4f6; border-color: #10b981; color: #10b981; }
+
+    /* Message Bubbles */
+    .n8n-msg {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 13px;
+      line-height: 1.5;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+    .n8n-msg.user {
+      background: #10b981;
+      color: white;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+    .n8n-msg.bot {
+      background: #f3f4f6;
+      color: #1f2937;
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+    }
+    .n8n-msg-wrapper { display: flex; align-items: flex-start; gap: 8px; }
+    .n8n-msg-wrapper.user { justify-content: flex-end; }
+    .n8n-msg-wrapper.bot { justify-content: flex-start; }
+    .n8n-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .n8n-avatar.bot { background: rgba(16, 185, 129, 0.1); }
+    .n8n-avatar.bot svg { width: 16px; height: 16px; color: #10b981; }
+    .n8n-avatar.user { background: #f3f4f6; }
+    .n8n-avatar.user svg { width: 16px; height: 16px; color: #6b7280; }
+
+    /* Typing Indicator */
+    .n8n-typing-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .n8n-typing {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      background: #f3f4f6;
+      border-radius: 16px;
+      border-bottom-left-radius: 4px;
+    }
+    .n8n-typing span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+      animation: n8nBounce 1.4s infinite ease-in-out both;
+    }
+    .n8n-typing span:nth-child(1) { animation-delay: -0.32s; }
+    .n8n-typing span:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes n8nBounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+
+    /* ===== INPUT AREA ===== */
+    #n8n-chat-input-area {
+      padding: 12px;
+      border-top: 1px solid #e5e7eb;
+      background: white;
+      flex-shrink: 0;
+    }
+    #n8n-chat-input-row { display: flex; gap: 8px; }
+    #n8n-chat-input {
+      flex: 1;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid #e5e7eb;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+    #n8n-chat-input:focus { border-color: #10b981; }
+    #n8n-chat-send {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: none;
+      background: #10b981;
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: opacity 0.2s;
+    }
+    #n8n-chat-send:disabled { opacity: 0.5; cursor: not-allowed; }
+    #n8n-chat-send svg { width: 16px; height: 16px; }
+    #n8n-chat-footer { font-size: 10px; color: #9ca3af; text-align: center; margin-top: 6px; }
+
+    /* ===== MINIMIZED BAR ===== */
+    #n8n-chat-minimized {
+      display: none;
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      color: white;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+      background: #10b981;
+      transition: transform 0.2s;
+    }
+    #n8n-chat-minimized:hover { transform: scale(1.05); }
+    #n8n-chat-minimized svg { width: 16px; height: 16px; }
+    #n8n-chat-minimized .online-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: white;
+      position: relative;
+    }
+    #n8n-chat-minimized .online-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: white;
+      animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- n8n EXPENSE CHATBOT WIDGET                                    -->
+<!-- Add this entire block to your Zoho Creator HTML Snippet       -->
+<!-- ============================================================ -->
+<div id="n8n-chatbot-container">
+  <!-- Chat Window -->
+  <div id="n8n-chat-window">
+    <!-- Header -->
+    <div id="n8n-chat-header">
+      <div class="header-left">
+        <div class="bot-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+        </div>
+        <div>
+          <h3>Expense Assistant</h3>
+          <p>Powered by n8n</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button onclick="clearN8nChat()" title="Clear chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        </button>
+        <button onclick="minimizeN8nChat()" title="Minimize">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+        </button>
+        <button onclick="toggleN8nChat()" title="Close">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Messages Area -->
+    <div id="n8n-chat-messages">
+      <!-- Welcome state -->
+      <div class="welcome-state" id="n8n-welcome">
+        <div class="welcome-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+        </div>
+        <h4>Expense Assistant</h4>
+        <p>I can help you record expenses. Just tell me what you spent!</p>
+        <div class="suggestions">
+          <button onclick="sendSuggestion('Lunch $15 at Subway')">Lunch $15 at Subway</button>
+          <button onclick="sendSuggestion('Uber ride $12.50')">Uber ride $12.50</button>
+          <button onclick="sendSuggestion('Office supplies $45')">Office supplies $45</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input Area -->
+    <div id="n8n-chat-input-area">
+      <div id="n8n-chat-input-row">
+        <input id="n8n-chat-input" placeholder="Type your expense... e.g. Lunch $25 at Subway" />
+        <button id="n8n-chat-send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+        </button>
+      </div>
+      <div id="n8n-chat-footer">Connected to n8n workflow</div>
+    </div>
+  </div>
+
+  <!-- Minimized Bar -->
+  <div id="n8n-chat-minimized" onclick="restoreN8nChat()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>
+    <span>Expense Assistant</span>
+    <div class="online-dot"></div>
+  </div>
+
+  <!-- Toggle Button (FAB) -->
+  <button id="n8n-chat-toggle">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <span class="notify-dot"></span>
+  </button>
+</div>
+
+<script>
+// ============================================================
+// 🔧 CONFIGURATION - REPLACE WITH YOUR N8N WEBHOOK URL
+// ============================================================
+var WEBHOOK_URL = 'https://unpennied-ming-nonseriately.ngrok-free.dev/webhook/expense-chat-webhook-001/';
+// ============================================================
+
+// ─── Global Variables ──────────────────────────────────────────
+var sessionId = generateUUID();
+var messagesEl = document.getElementById('n8n-chat-messages');
+var inputEl = document.getElementById('n8n-chat-input');
+var sendBtn = document.getElementById('n8n-chat-send');
+var welcomeEl = document.getElementById('n8n-welcome');
+var chatWindow = document.getElementById('n8n-chat-window');
+var minimizedBar = document.getElementById('n8n-chat-minimized');
+var toggleBtn = document.getElementById('n8n-chat-toggle');
+var isLoading = false;
+var chatState = 'closed'; // closed, open, minimized
+
+// ─── Helper: Generate UUID ─────────────────────────────────────
+function generateUUID() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    var r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
+}
+
+// ─── Toggle chat window ────────────────────────────────────────
+window.toggleN8nChat = function() {
+  if (chatState === 'open') {
+    chatWindow.classList.remove('open');
+    toggleBtn.style.display = 'flex';
+    minimizedBar.style.display = 'none';
+    chatState = 'closed';
+  } else {
+    chatWindow.classList.add('open');
+    toggleBtn.style.display = 'none';
+    minimizedBar.style.display = 'none';
+    chatState = 'open';
+    setTimeout(function() { inputEl.focus(); }, 100);
+  }
+};
+
+// ─── Minimize chat ─────────────────────────────────────────────
+window.minimizeN8nChat = function() {
+  chatWindow.classList.remove('open');
+  minimizedBar.style.display = 'flex';
+  toggleBtn.style.display = 'none';
+  chatState = 'minimized';
+};
+
+// ─── Restore from minimized ────────────────────────────────────
+window.restoreN8nChat = function() {
+  chatWindow.classList.add('open');
+  minimizedBar.style.display = 'none';
+  chatState = 'open';
+  setTimeout(function() { inputEl.focus(); }, 100);
+};
+
+// ─── Clear chat ────────────────────────────────────────────────
+window.clearN8nChat = function() {
+  var messages = messagesEl.querySelectorAll('.n8n-msg-wrapper, .n8n-typing-wrapper');
+  messages.forEach(function(m) { m.remove(); });
+  welcomeEl.style.display = 'flex';
+  sessionId = generateUUID();
+};
+
+// ─── Add message ───────────────────────────────────────────────
+function addMessage(role, text) {
+  if (welcomeEl) welcomeEl.style.display = 'none';
+
+  var wrapper = document.createElement('div');
+  wrapper.className = 'n8n-msg-wrapper ' + role;
+
+  if (role === 'bot') {
+    var avatar1 = document.createElement('div');
+    avatar1.className = 'n8n-avatar bot';
+    avatar1.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg>';
+    wrapper.appendChild(avatar1);
+  }
+
+  var msgDiv = document.createElement('div');
+  msgDiv.className = 'n8n-msg ' + role;
+  msgDiv.textContent = text;
+  wrapper.appendChild(msgDiv);
+
+  if (role === 'user') {
+    var avatar2 = document.createElement('div');
+    avatar2.className = 'n8n-avatar user';
+    avatar2.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+    wrapper.appendChild(avatar2);
+  }
+
+  messagesEl.appendChild(wrapper);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// ─── Show typing indicator ─────────────────────────────────────
+function showTyping() {
+  var wrapper = document.createElement('div');
+  wrapper.className = 'n8n-typing-wrapper';
+  wrapper.innerHTML = '<div class="n8n-avatar bot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></div><div class="n8n-typing"><span></span><span></span><span></span></div>';
+  messagesEl.appendChild(wrapper);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return wrapper;
+}
+
+// ─── Remove typing indicator ──────────────────────────────────
+function removeTyping() {
+  var el = messagesEl.querySelector('.n8n-typing-wrapper');
+  if (el) el.remove();
+}
+
+// ─── Send suggestion ───────────────────────────────────────────
+window.sendSuggestion = function(text) {
+  inputEl.value = text;
+  sendN8nMessage();
+};
+
+// ─── Send message to n8n ──────────────────────────────────────
+window.sendN8nMessage = function() {
+  var msg = inputEl.value.trim();
+  if (!msg || isLoading) {
+    return;
+  }
+
+  isLoading = true;
+  inputEl.value = '';
+  sendBtn.disabled = true;
+  addMessage('user', msg);
+  var typingEl = showTyping();
+
+  var payload = {
+    action: 'sendMessage',
+    sessionId: sessionId,
+    chatInput: msg
+  };
+
+  fetch(WEBHOOK_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'ngrok-skip-browser-warning': 'true'
+    },
+    body: JSON.stringify(payload)
+  })
+  .then(function(response) {
+    if (!response.ok) {
+      throw new Error('HTTP ' + response.status);
+    }
+    return response.json();
+  })
+  .then(function(data) {
+    removeTyping();
+    var reply = '';
+    if (typeof data === 'string') {
+      reply = data;
+    } else if (data.output) {
+      reply = data.output;
+    } else if (data.reply) {
+      reply = data.reply;
+    } else if (data.message) {
+      reply = data.message;
+    } else if (data.text) {
+      reply = data.text;
+    } else if (data.response) {
+      reply = data.response;
+    } else {
+      reply = JSON.stringify(data, null, 2);
+    }
+    addMessage('bot', reply);
+  })
+  .catch(function(error) {
+    removeTyping();
+    console.error('Error:', error);
+    addMessage('bot', '❌ Connection error. Please check your n8n webhook URL and make sure the workflow is active.\n\nError: ' + error.message);
+  })
+  .finally(function() {
+    isLoading = false;
+    sendBtn.disabled = false;
+    setTimeout(function() { inputEl.focus(); }, 100);
+  });
+};
+
+// ─── Event Listeners ──────────────────────────────────────────
+
+// Send button click
+sendBtn.addEventListener('click', function() {
+  sendN8nMessage();
+});
+
+// Enter key on input
+inputEl.addEventListener('keydown', function(event) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    sendN8nMessage();
+  }
+});
+
+// Toggle button click
+toggleBtn.addEventListener('click', function() {
+  toggleN8nChat();
+});
+
+// ─── Init ──────────────────────────────────────────────────────
+
+console.log('💬 Expense Chatbot initialized');
+console.log('📡 Webhook URL:', WEBHOOK_URL);
+console.log('🆔 Session ID:', sessionId);
+
+// Show the chat toggle button
+toggleBtn.style.display = 'flex';
+</script>
+
+</body>
+</html>
